@@ -79,7 +79,6 @@ public class ProductAdapter extends BaseAdapter {
                     Snackbar.LENGTH_LONG);
             if (rowId != -1) {
                 bar.setAction(R.string.view_cart, x -> context.startActivity(new Intent(context, CartActivity.class)));
-                NavigationHelper.refreshCartBadge((Activity) context);
             }
             View anchor = ((Activity) context).findViewById(R.id.bottomNavCard);
             if (anchor != null) bar.setAnchorView(anchor);

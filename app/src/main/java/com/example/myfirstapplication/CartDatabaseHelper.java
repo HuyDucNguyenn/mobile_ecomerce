@@ -2,11 +2,15 @@ package com.example.myfirstapplication;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 public class CartDatabaseHelper extends SQLiteOpenHelper {
+    static final String ACTION_CART_UPDATED = "com.example.myfirstapplication.CART_UPDATED";
+    private final Context appContext;
+
     private static final String DATABASE_NAME = "cart.db";
     private static final int DATABASE_VERSION = 1;
 
@@ -18,7 +22,8 @@ public class CartDatabaseHelper extends SQLiteOpenHelper {
     public static final String COLUMN_QUANTITY = "quantity";
 
     public CartDatabaseHelper(Context context) {
-        super(context, DATABASE_NAME, null, DATABASE_VERSION);
+        super(context.getApplicationContext(), DATABASE_NAME, null, DATABASE_VERSION);
+        appContext = context.getApplicationContext();
     }
 
     @Override
@@ -53,7 +58,9 @@ public class CartDatabaseHelper extends SQLiteOpenHelper {
             int newQty = existingQty + quantity;
             ContentValues values = new ContentValues();
             values.put(COLUMN_QUANTITY, newQty);
-            return db.update(TABLE_CART, values, COLUMN_ID + " = ?", new String[]{String.valueOf(existingId)});
+            int updated = db.update(TABLE_CART, values, COLUMN_ID + " = ?", new String[]{String.valueOf(existingId)});
+            if (updated > 0) notifyCartUpdated();
+            return updated;
         }
         if (cursor != null) cursor.close();
 
@@ -62,7 +69,9 @@ public class CartDatabaseHelper extends SQLiteOpenHelper {
         values.put(COLUMN_PRICE, price);
         values.put(COLUMN_IMAGE, imageResId);
         values.put(COLUMN_QUANTITY, quantity);
-        return db.insert(TABLE_CART, null, values);
+        long rowId = db.insert(TABLE_CART, null, values);
+        if (rowId != -1) notifyCartUpdated();
+        return rowId;
     }
 
     public int updateQuantity(int id, int newQty) {
@@ -72,7 +81,9 @@ public class CartDatabaseHelper extends SQLiteOpenHelper {
         }
         ContentValues values = new ContentValues();
         values.put(COLUMN_QUANTITY, newQty);
-        return db.update(TABLE_CART, values, COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        int updated = db.update(TABLE_CART, values, COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        if (updated > 0) notifyCartUpdated();
+        return updated;
     }
 
     public Cursor getAllCartItems() {
@@ -82,11 +93,17 @@ public class CartDatabaseHelper extends SQLiteOpenHelper {
 
     public int deleteCartItem(int id) {
         SQLiteDatabase db = this.getWritableDatabase();
-        return db.delete(TABLE_CART, COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        int deleted = db.delete(TABLE_CART, COLUMN_ID + " = ?", new String[]{String.valueOf(id)});
+        if (deleted > 0) notifyCartUpdated();
+        return deleted;
     }
 
     public void clearCart() {
         SQLiteDatabase db = this.getWritableDatabase();
-        db.delete(TABLE_CART, null, null);
+        if (db.delete(TABLE_CART, null, null) > 0) notifyCartUpdated();
+    }
+
+    private void notifyCartUpdated() {
+        appContext.sendBroadcast(new Intent(ACTION_CART_UPDATED).setPackage(appContext.getPackageName()));
     }
 }

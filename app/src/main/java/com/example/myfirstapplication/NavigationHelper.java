@@ -3,9 +3,13 @@ package com.example.myfirstapplication;
 import android.app.Activity;
 import android.view.View;
 import android.widget.AbsListView;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.database.Cursor;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 import com.google.android.material.badge.BadgeDrawable;
@@ -41,7 +45,25 @@ public class NavigationHelper {
 
         if (activity instanceof LifecycleOwner) {
             ((LifecycleOwner) activity).getLifecycle().addObserver(new DefaultLifecycleObserver() {
-                @Override public void onResume(@NonNull LifecycleOwner owner) { refreshCartBadge(activity); }
+                private final BroadcastReceiver cartReceiver = new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        refreshCartBadge(activity);
+                    }
+                };
+
+                @Override
+                public void onStart(@NonNull LifecycleOwner owner) {
+                    ContextCompat.registerReceiver(activity, cartReceiver,
+                            new IntentFilter(CartDatabaseHelper.ACTION_CART_UPDATED),
+                            ContextCompat.RECEIVER_NOT_EXPORTED);
+                    refreshCartBadge(activity);
+                }
+
+                @Override
+                public void onStop(@NonNull LifecycleOwner owner) {
+                    activity.unregisterReceiver(cartReceiver);
+                }
             });
         }
 
@@ -102,10 +124,9 @@ public class NavigationHelper {
         BottomNavigationView nav = activity.findViewById(R.id.bottom_navigation);
         if (nav == null) return;
         int total = 0;
-        Cursor c = new CartDatabaseHelper(activity).getAllCartItems();
-        if (c != null) {
+        try (CartDatabaseHelper db = new CartDatabaseHelper(activity);
+             Cursor c = db.getAllCartItems()) {
             while (c.moveToNext()) total += c.getInt(c.getColumnIndexOrThrow(CartDatabaseHelper.COLUMN_QUANTITY));
-            c.close();
         }
         if (total > 0) {
             BadgeDrawable badge = nav.getOrCreateBadge(R.id.navCart);
